@@ -1,9 +1,5 @@
 // Proteger ruta: solo administradores
 (function checkAdminAuth() {
-  // El modulo se conserva, pero permanece deshabilitado temporalmente.
-  window.location.replace('admin.html');
-  return;
-
   //Verifica que el usuario tenga un token de sesión
   const token = localStorage.getItem('bonos-token') || sessionStorage.getItem('bonos-token');
   //Si no hay token, redirige a login
@@ -481,19 +477,27 @@ function bindEvents() {
   const btnNuevaFila = document.querySelector('#btnNuevaFila');
   if (btnNuevaFila) btnNuevaFila.addEventListener('click', openAddFilaModal);
 
-  // Guardar nueva fila
-  const saveFilaBtn = document.querySelector('#saveFilaBtn');
-  if (saveFilaBtn) saveFilaBtn.addEventListener('click', saveFila);
+  // Guardar nueva fila al enviar el formulario
+  const filaForm = document.querySelector('#filaForm');
+  if (filaForm) {
+    filaForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveFila();
+    });
+  }
 
   // Botón "+ Lugar"
   const btnNuevoLugar = document.querySelector('#btnNuevoLugar');
   if (btnNuevoLugar) btnNuevoLugar.addEventListener('click', openAddLugarModal);
 
-  // Guardar nuevo asiento
-  const saveAsientoBtn = document.querySelector('#saveAsientoBtn');
-  if (saveAsientoBtn) saveAsientoBtn.addEventListener('click', saveAsiento);
-
-
+  // Guardar nuevo asiento al enviar el formulario
+  const asientoForm = document.querySelector('#asientoForm');
+  if (asientoForm) {
+    asientoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveAsiento();
+    });
+  }
 
   // Guardar asiento editado
   const saveEditBtn = document.querySelector('#saveEditAsientoBtn');
