@@ -28,7 +28,21 @@ const listarAsientos = async (req, res) => {
         app.id_asiento_partido AS id,
         app.id_partido AS gameId,
         p.id_torneo AS tournamentId,
-        CONCAT('J', CAST(p.jornada AS CHAR)) AS label,
+        p.jornada,
+        p.tipo_fase,
+        p.instancia,
+        CASE
+          WHEN p.tipo_fase = 'jornada' THEN CONCAT('J', CAST(p.jornada AS CHAR))
+          ELSE CONCAT(
+            CASE p.tipo_fase
+              WHEN 'cuartos' THEN 'Cuartos de final'
+              WHEN 'semifinal' THEN 'Semifinal'
+              WHEN 'final' THEN 'Final'
+            END,
+            ' - ',
+            CASE p.instancia WHEN 'ida' THEN 'Ida' WHEN 'vuelta' THEN 'Vuelta' END
+          )
+        END AS label,
         p.nombre_partido AS title,
         p.fecha,
         CASE WHEN DATE(p.fecha) < CURDATE() THEN 1 ELSE 0 END AS gameDatePassed,
@@ -53,7 +67,7 @@ const listarAsientos = async (req, res) => {
       ) lh ON lh.id_asiento_partido = app.id_asiento_partido
       LEFT JOIN Historial_Cambios h ON h.id_historial = lh.max_historial
       LEFT JOIN Usuarios u ON u.id_usuario = h.id_usuario
-      ORDER BY (p.jornada + 0) ASC, p.fecha ASC, app.id_asiento_partido ASC
+      ORDER BY (p.tipo_fase = 'jornada') DESC, p.jornada ASC, p.fecha ASC, app.id_asiento_partido ASC
     `);
     res.json(rows);
   } catch (error) {

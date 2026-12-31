@@ -1,6 +1,9 @@
 //Importacion de Herramientas
 const db = require('../config/db');
 
+const FASES_VALIDAS = ['jornada', 'cuartos', 'semifinal', 'final'];
+const INSTANCIAS_VALIDAS = ['ida', 'vuelta'];
+
 function dateOnly(value) {
   if (value instanceof Date) {
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
@@ -21,6 +24,30 @@ async function getTournamentRange(connection, tournamentId) {
   return rows[0] || null;
 }
 
+function validarFasePartido(tipo_fase, jornada, instancia) {
+  if (!FASES_VALIDAS.includes(tipo_fase)) {
+    return 'La fase del partido no es válida';
+  }
+
+  if (tipo_fase === 'jornada') {
+    if (!Number.isInteger(Number(jornada)) || Number(jornada) < 1) {
+      return 'La jornada debe ser un número entero mayor que cero';
+    }
+    if (instancia != null && instancia !== '') {
+      return 'Los partidos de jornada no llevan ida ni vuelta';
+    }
+    return null;
+  }
+
+  if (jornada != null && jornada !== '') {
+    return 'Los partidos eliminatorios no llevan jornada';
+  }
+  if (!INSTANCIAS_VALIDAS.includes(instancia)) {
+    return 'Selecciona si el partido es de ida o de vuelta';
+  }
+  return null;
+}
+
 //Obtiene la lista de partidos con estadísticas de asientos por partido
 const listarPartidos = async (req, res) => {
   try {
@@ -29,6 +56,8 @@ const listarPartidos = async (req, res) => {
         p.id_partido AS id,
         p.nombre_partido,
         p.jornada,
+        p.tipo_fase,
+        p.instancia,
         p.fecha,
         p.id_torneo,
         t.nombre_torneo,
@@ -39,8 +68,8 @@ const listarPartidos = async (req, res) => {
       FROM Partidos p
       LEFT JOIN Torneos t ON t.id_torneo = p.id_torneo
       LEFT JOIN Asientos_Por_Partido app ON app.id_partido = p.id_partido
-      GROUP BY p.id_partido, p.nombre_partido, p.jornada, p.fecha, p.id_torneo, t.nombre_torneo
-      ORDER BY p.jornada ASC, p.fecha ASC
+      GROUP BY p.id_partido, p.nombre_partido, p.jornada, p.tipo_fase, p.instancia, p.fecha, p.id_torneo, t.nombre_torneo
+      ORDER BY (p.tipo_fase = 'jornada') DESC, p.jornada ASC, p.fecha ASC
     `);
 
     res.json(partidos);
@@ -75,11 +104,18 @@ const listarTorneos = async (req, res) => {
 //Función para crear un nuevo partido y generar sus asientos correspondientes
 const crearPartido = async (req, res) => {
   //Datos del partido
-  const { nombre_partido, jornada, fecha, id_torneo } = req.body;
+  const { nombre_partido, fecha, id_torneo } = req.body;
+  const tipo_fase = req.body.tipo_fase ?? 'jornada';
+  const jornada = req.body.jornada ?? null;
+  const instancia = req.body.instancia ?? null;
 
   //Valida que los datos del partido sean correctos
-  if (!nombre_partido || !jornada || !fecha) {
-    return res.status(400).json({ message: 'Nombre, jornada y fecha son requeridos' });
+  if (!nombre_partido || !fecha) {
+    return res.status(400).json({ message: 'Nombre y fecha son requeridos' });
+  }
+  const errorFase = validarFasePartido(tipo_fase, jornada, instancia);
+  if (errorFase) {
+    return res.status(400).json({ message: errorFase });
   }
 
   const connection = await db.getConnection();
@@ -99,8 +135,8 @@ const crearPartido = async (req, res) => {
 
     //Se inserta el nuevo partido
     const [result] = await connection.execute(
-      'INSERT INTO Partidos (nombre_partido, jornada, fecha, id_torneo) VALUES (?, ?, ?, ?)',
-      [nombre_partido, jornada, fecha, torneoId]
+      'INSERT INTO Partidos (nombre_partido, jornada, tipo_fase, instancia, fecha, id_torneo) VALUES (?, ?, ?, ?, ?, ?)',
+      [nombre_partido, tipo_fase === 'jornada' ? Number(jornada) : null, tipo_fase, tipo_fase === 'jornada' ? null : instancia, fecha, torneoId]
     );
     //Se obtiene el id del nuevo partido
     const partidoId = result.insertId;
@@ -129,11 +165,11 @@ const crearPartido = async (req, res) => {
 //Función para actualizar un partido
 const actualizarPartido = async (req, res) => {
   const { id } = req.params;
-  const { nombre_partido, jornada, fecha } = req.body;
+  const { nombre_partido, fecha } = req.body;
 
   try {
     const [[partidoActual]] = await db.execute(
-      `SELECT p.fecha, p.id_torneo, t.fecha_inicio, t.fecha_fin
+      `SELECT p.fecha, p.id_torneo, p.jornada, p.tipo_fase, p.instancia, t.fecha_inicio, t.fecha_fin
        FROM Partidos p
        INNER JOIN Torneos t ON t.id_torneo = p.id_torneo
        WHERE p.id_partido = ?`,
@@ -141,6 +177,19 @@ const actualizarPartido = async (req, res) => {
     );
     if (!partidoActual) {
       return res.status(404).json({ message: 'Partido no encontrado' });
+    }
+
+    const tipo_fase = req.body.tipo_fase ?? partidoActual.tipo_fase ?? 'jornada';
+    const faseCambio = tipo_fase !== partidoActual.tipo_fase;
+    const jornada = req.body.jornada !== undefined
+      ? req.body.jornada
+      : (faseCambio && tipo_fase !== 'jornada' ? null : partidoActual.jornada);
+    const instancia = req.body.instancia !== undefined
+      ? req.body.instancia
+      : (faseCambio && tipo_fase === 'jornada' ? null : partidoActual.instancia);
+    const errorFase = validarFasePartido(tipo_fase, jornada, instancia);
+    if (errorFase) {
+      return res.status(400).json({ message: errorFase });
     }
 
     const fechaFinal = fecha || partidoActual.fecha;
@@ -153,7 +202,10 @@ const actualizarPartido = async (req, res) => {
     const values = [];
     //Se valida que los campos sean correctos
     if (nombre_partido) { fields.push('nombre_partido = ?'); values.push(nombre_partido); }
-    if (jornada !== undefined) { fields.push('jornada = ?'); values.push(jornada); }
+    if (req.body.tipo_fase !== undefined || req.body.jornada !== undefined || req.body.instancia !== undefined) {
+      fields.push('jornada = ?', 'tipo_fase = ?', 'instancia = ?');
+      values.push(tipo_fase === 'jornada' ? Number(jornada) : null, tipo_fase, tipo_fase === 'jornada' ? null : instancia);
+    }
     if (fecha) { fields.push('fecha = ?'); values.push(fecha); }
 
     //Si no hay campos a actualizar
@@ -163,7 +215,7 @@ const actualizarPartido = async (req, res) => {
 
     values.push(id);
     //Se actualiza el partido
-    const [result] = await db.execute(`UPDATE Partidos SET ${fields.join(', ')} WHERE id_partido = ?`, values);
+    await db.execute(`UPDATE Partidos SET ${fields.join(', ')} WHERE id_partido = ?`, values);
 
     //Si no se encuentra el partido
     res.json({ message: 'Partido actualizado exitosamente' });

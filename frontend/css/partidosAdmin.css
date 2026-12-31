@@ -701,6 +701,13 @@
   font-weight: 900;
 }
 
+.jornada-badge-circle strong.fase-badge {
+  font-size: 0.56rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  padding: 0 2px;
+}
+
 .partido-info {
   display: flex;
   flex-direction: column;

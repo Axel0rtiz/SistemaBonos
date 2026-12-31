@@ -477,27 +477,19 @@ function bindEvents() {
   const btnNuevaFila = document.querySelector('#btnNuevaFila');
   if (btnNuevaFila) btnNuevaFila.addEventListener('click', openAddFilaModal);
 
-  // Guardar nueva fila al enviar el formulario
-  const filaForm = document.querySelector('#filaForm');
-  if (filaForm) {
-    filaForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      saveFila();
-    });
-  }
+  // Guardar nueva fila
+  const saveFilaBtn = document.querySelector('#saveFilaBtn');
+  if (saveFilaBtn) saveFilaBtn.addEventListener('click', saveFila);
 
   // Botón "+ Lugar"
   const btnNuevoLugar = document.querySelector('#btnNuevoLugar');
   if (btnNuevoLugar) btnNuevoLugar.addEventListener('click', openAddLugarModal);
 
-  // Guardar nuevo asiento al enviar el formulario
-  const asientoForm = document.querySelector('#asientoForm');
-  if (asientoForm) {
-    asientoForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      saveAsiento();
-    });
-  }
+  // Guardar nuevo asiento
+  const saveAsientoBtn = document.querySelector('#saveAsientoBtn');
+  if (saveAsientoBtn) saveAsientoBtn.addEventListener('click', saveAsiento);
+
+
 
   // Guardar asiento editado
   const saveEditBtn = document.querySelector('#saveEditAsientoBtn');

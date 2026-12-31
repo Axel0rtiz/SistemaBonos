@@ -158,6 +158,13 @@ body {
   font-weight: 700;
 }
 
+#gameTabs .nav-link {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .nav-pills .nav-link.active {
   background: var(--brand-red);
   border-color: var(--brand-red);

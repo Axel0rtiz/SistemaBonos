@@ -152,9 +152,13 @@ function renderTournamentFilter() {
 function games() {
   const map = new Map(tournamentSeats().map(seat => [seat.gameId, seat]));
   return [...map.values()].sort((a, b) => {
-    const jA = getJornadaNum(a.label || a.gameId);
-    const jB = getJornadaNum(b.label || b.gameId);
-    return jA - jB;
+    const esJornadaA = !a.tipo_fase || a.tipo_fase === 'jornada';
+    const esJornadaB = !b.tipo_fase || b.tipo_fase === 'jornada';
+    if (esJornadaA && esJornadaB) {
+      return getJornadaNum(a.jornada) - getJornadaNum(b.jornada) || new Date(a.fecha) - new Date(b.fecha);
+    }
+    if (esJornadaA !== esJornadaB) return esJornadaA ? -1 : 1;
+    return new Date(a.fecha) - new Date(b.fecha);
   });
 }
 
@@ -268,7 +272,7 @@ function renderTabs() {
   }
   tabs.innerHTML = allGames.map(game => `
     <li class="nav-item" role="presentation">
-      <button class="nav-link ${game.gameId === activeGameId ? 'active' : ''}" data-game-tab="${game.gameId}" type="button" role="tab">${escapeHtml(game.label)}</button>
+      <button class="nav-link ${game.gameId === activeGameId ? 'active' : ''}" data-game-tab="${game.gameId}" type="button" role="tab" aria-label="${escapeHtml(game.label)}" title="${escapeHtml(game.label)}">${escapeHtml(getGameTabLabel(game))}</button>
     </li>
   `).join('');
   gamesTotal.textContent = allGames.length;
@@ -279,6 +283,16 @@ function renderTabs() {
     const torneoTxt = (activeGame.torneo || 'Datos en vivo').toUpperCase();
     livePill.innerHTML = `<span class="live-dot"></span>${escapeHtml(torneoTxt)}`;
   }
+}
+
+function getGameTabLabel(game) {
+  if (!game.tipo_fase || game.tipo_fase === 'jornada') return game.label;
+
+  const fases = { cuartos: '4tos', semifinal: 'Semi', final: 'Final' };
+  const instancias = { ida: 'Ida', vuelta: 'Vta.' };
+  const fase = fases[game.tipo_fase] || 'Fase';
+  const instancia = instancias[game.instancia];
+  return instancia ? `${fase} · ${instancia}` : fase;
 }
 
 function renderSeat(seat) {

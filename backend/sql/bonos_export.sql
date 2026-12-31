@@ -79,7 +79,9 @@ DROP TABLE IF EXISTS `Partidos`;
 CREATE TABLE `Partidos` (
   `id_partido` int NOT NULL AUTO_INCREMENT,
   `nombre_partido` varchar(150) NOT NULL,
-  `jornada` int NOT NULL,
+  `jornada` int DEFAULT NULL,
+  `tipo_fase` enum('jornada','cuartos','semifinal','final') NOT NULL DEFAULT 'jornada',
+  `instancia` enum('ida','vuelta') DEFAULT NULL,
   `fecha` datetime NOT NULL,
   `id_torneo` int NOT NULL,
   PRIMARY KEY (`id_partido`),
@@ -88,7 +90,7 @@ CREATE TABLE `Partidos` (
 ) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
-INSERT INTO `Partidos` VALUES (1,'Chivas vs Toluca',1,'2026-07-28 20:00:00',1),(2,'Chivas vs Juarez',2,'2026-10-10 19:00:00',1),(3,'Chivas vs Tijuana',5,'2026-09-26 19:00:00',1),(4,'Chivas vs Puma',8,'2026-09-23 17:00:00',1),(5,'Chivas vs Querétaro',10,'2026-09-22 19:00:00',1),(6,'Chivas vs Tigres',12,'2026-09-30 19:00:00',1),(7,'Chivas vs Necaxa',13,'2026-10-14 19:00:00',1),(8,'Chivas vs Necaxa',15,'2026-10-10 19:00:00',1),(9,'Chivas vs Necaxa',17,'2026-10-14 19:00:00',1),(10,'Chivas vs America',18,'2026-09-24 19:00:00',1),(11,'Chivas vs Atlante',1,'2027-02-09 19:00:00',2);
+INSERT INTO `Partidos` (`id_partido`, `nombre_partido`, `jornada`, `fecha`, `id_torneo`) VALUES (1,'Chivas vs Toluca',1,'2026-07-28 20:00:00',1),(2,'Chivas vs Juarez',2,'2026-10-10 19:00:00',1),(3,'Chivas vs Tijuana',5,'2026-09-26 19:00:00',1),(4,'Chivas vs Puma',8,'2026-09-23 17:00:00',1),(5,'Chivas vs Querétaro',10,'2026-09-22 19:00:00',1),(6,'Chivas vs Tigres',12,'2026-09-30 19:00:00',1),(7,'Chivas vs Necaxa',13,'2026-10-14 19:00:00',1),(8,'Chivas vs Necaxa',15,'2026-10-10 19:00:00',1),(9,'Chivas vs Necaxa',17,'2026-10-14 19:00:00',1),(10,'Chivas vs America',18,'2026-09-24 19:00:00',1),(11,'Chivas vs Atlante',1,'2027-02-09 19:00:00',2);
 
 
 

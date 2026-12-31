@@ -296,6 +296,42 @@ function getJornadaNum(val) {
   return match ? parseInt(match[0], 10) : 0;
 }
 
+const etiquetasFase = {
+  cuartos: 'Cuartos de final',
+  semifinal: 'Semifinal',
+  final: 'Final'
+};
+
+function getPartidoClasificacion(partido) {
+  if (!partido.tipo_fase || partido.tipo_fase === 'jornada') {
+    return `Jornada ${partido.jornada}`;
+  }
+  const fase = etiquetasFase[partido.tipo_fase] || 'Fase eliminatoria';
+  const instancia = partido.instancia
+    ? ` - ${partido.instancia.charAt(0).toUpperCase()}${partido.instancia.slice(1)}`
+    : '';
+  return `${fase}${instancia}`;
+}
+
+function updateTipoFaseFields() {
+  const esJornada = document.querySelector('#inputTipoFase').value === 'jornada';
+  const jornadaField = document.querySelector('#jornadaField');
+  const instanciaField = document.querySelector('#instanciaField');
+  const inputJornada = document.querySelector('#inputJornada');
+  const inputInstancia = document.querySelector('#inputInstancia');
+
+  jornadaField.classList.toggle('d-none', !esJornada);
+  instanciaField.classList.toggle('d-none', esJornada);
+  inputJornada.required = esJornada;
+  inputInstancia.required = !esJornada;
+
+  if (esJornada) {
+    inputInstancia.value = '';
+  } else {
+    inputJornada.value = '';
+  }
+}
+
 // Construir dinámicamente las píldoras de jornada según los partidos de la BD (ordenadas ascendentemente)
 function buildJornadasPills() {
   const bar = document.querySelector('#jornadasNavBar');
@@ -305,7 +341,10 @@ function buildJornadasPills() {
     ? allPartidos.filter(p => Number(p.id_torneo) === Number(selectedTorneoId))
     : allPartidos;
 
-  const jornadas = [...new Set(partidosTorneo.map(p => getJornadaNum(p.jornada)).filter(n => n > 0))].sort((a, b) => a - b);
+  const jornadas = [...new Set(partidosTorneo
+    .filter(p => !p.tipo_fase || p.tipo_fase === 'jornada')
+    .map(p => getJornadaNum(p.jornada))
+    .filter(n => n > 0))].sort((a, b) => a - b);
 
   let pillsHtml = `
     <span class="jornadas-label">JORNADAS:</span>
@@ -334,12 +373,13 @@ function renderPartidos() {
     }
 
     if (activeJornadaFilter !== 'todas') {
+      if (p.tipo_fase && p.tipo_fase !== 'jornada') return false;
       if (getJornadaNum(p.jornada) !== getJornadaNum(activeJornadaFilter)) return false;
     }
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      const matchJ = `j${p.jornada}`.toLowerCase().includes(q) || `jornada ${p.jornada}`.toLowerCase().includes(q);
+      const matchJ = getPartidoClasificacion(p).toLowerCase().includes(q);
       const matchName = (p.nombre_partido || '').toLowerCase().includes(q);
       if (!matchJ && !matchName) return false;
     }
@@ -347,8 +387,17 @@ function renderPartidos() {
     return true;
   });
 
-  // Ordenar ascendentemente por número de jornada
-  filtered.sort((a, b) => getJornadaNum(a.jornada) - getJornadaNum(b.jornada));
+  // Mostrar primero las jornadas y después las fases eliminatorias, cada grupo en orden cronológico.
+  filtered.sort((a, b) => {
+    const esJornadaA = !a.tipo_fase || a.tipo_fase === 'jornada';
+    const esJornadaB = !b.tipo_fase || b.tipo_fase === 'jornada';
+    if (esJornadaA && esJornadaB) {
+      return getJornadaNum(a.jornada) - getJornadaNum(b.jornada) || new Date(a.fecha) - new Date(b.fecha);
+    }
+    if (esJornadaA !== esJornadaB) return esJornadaA ? -1 : 1;
+    const ordenFase = { cuartos: 1, semifinal: 2, final: 3 };
+    return (ordenFase[a.tipo_fase] || 4) - (ordenFase[b.tipo_fase] || 4) || new Date(a.fecha) - new Date(b.fecha);
+  });
 
   const totalFiltered = filtered.length;
   document.querySelector('#totalPartidosCount').textContent = totalFiltered;
@@ -380,7 +429,8 @@ function renderPartidos() {
   document.querySelector('#visiblePartidosCount').textContent = pageItems.length;
 
   container.innerHTML = pageItems.map((p, idx) => {
-    const jStr = String(p.jornada || 1).padStart(2, '0');
+    const esJornada = !p.tipo_fase || p.tipo_fase === 'jornada';
+    const distintivo = esJornada ? String(p.jornada).padStart(2, '0') : etiquetasFase[p.tipo_fase].toUpperCase();
     const disp = Number(p.disponibles) || 0;
     const apart = Number(p.apartados) || 0;
     const vend = Number(p.vendidos) || 0;
@@ -389,15 +439,15 @@ function renderPartidos() {
 
     return `
       <div class="partido-card ${isFirst ? 'featured-card' : ''}" data-partido-id="${p.id}">
-        <!-- Lado Izquierdo: Insignia Jornada y Datos -->
+        <!-- Lado Izquierdo: Insignia de fase y datos -->
         <div class="partido-left">
           <div class="jornada-badge-circle ${isFirst ? 'badge-red' : ''}">
-            <small>JORNADA</small>
-            <strong>${jStr}</strong>
+            <small>${esJornada ? 'JORNADA' : 'FASE'}</small>
+            <strong class="${esJornada ? '' : 'fase-badge'}">${escapeHtml(distintivo)}</strong>
           </div>
           <div class="partido-info">
             <div class="partido-title-row">
-              <h4 class="partido-title">J${p.jornada} - ${escapeHtml(p.nombre_partido)}</h4>
+              <h4 class="partido-title">${escapeHtml(getPartidoClasificacion(p))} - ${escapeHtml(p.nombre_partido)}</h4>
               <span class="badge-tag ${isFirst ? 'badge-proximo' : 'badge-regular'}">${escapeHtml(p.nombre_torneo || 'Torneo Oficial')}</span>
               <span class="badge-status-dot status-venta-abierta">
                 <span style="color: #059669; font-size: 0.85rem;">●</span> Programado
@@ -524,6 +574,9 @@ function bindEvents() {
       renderPartidos();
     });
   }
+
+  const inputTipoFase = document.querySelector('#inputTipoFase');
+  if (inputTipoFase) inputTipoFase.addEventListener('change', updateTipoFaseFields);
 
   // Píldoras de jornada
   const jornadasNavBar = document.querySelector('#jornadasNavBar');
@@ -657,7 +710,7 @@ function openInfoModal(id) {
     <div class="info-modal-wrapper px-1 py-1">
       <!-- 1. Badges superiores: Jornada y Torneo -->
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <span class="info-badge-jornada">JORNADA ${partido.jornada}</span>
+        <span class="info-badge-jornada">${escapeHtml(getPartidoClasificacion(partido))}</span>
         <span class="info-badge-torneo">
           <span class="dot-live-pink">●</span> ${escapeHtml(partido.nombre_torneo || 'Apertura 2026')}
         </span>
@@ -741,6 +794,7 @@ function openInfoModal(id) {
 function openAddPartidoModal() {
   document.querySelector('#partidoForm').reset();
   document.querySelector('#editPartidoId').value = '';
+  updateTipoFaseFields();
   document.querySelector('#partidoModalLabel').textContent = 'Añadir Partido';
   populateTorneoSelect();
   updateMatchDateLimits();
@@ -753,7 +807,10 @@ function openEditPartidoModal(id) {
   if (!partido) return;
 
   document.querySelector('#editPartidoId').value = partido.id;
+  document.querySelector('#inputTipoFase').value = partido.tipo_fase || 'jornada';
   document.querySelector('#inputJornada').value = partido.jornada;
+  document.querySelector('#inputInstancia').value = partido.instancia || '';
+  updateTipoFaseFields();
   document.querySelector('#inputNombrePartido').value = partido.nombre_partido;
 
   // Extraer fecha y hora si existen
@@ -782,13 +839,17 @@ function openEditPartidoModal(id) {
 async function savePartido() {
   const id = document.querySelector('#editPartidoId').value;
   const id_torneo = Number(document.querySelector('#inputTorneoSelect').value) || 1;
-  const jornada = Number(document.querySelector('#inputJornada').value);
+  const tipo_fase = document.querySelector('#inputTipoFase').value;
+  const jornada = tipo_fase === 'jornada' ? Number(document.querySelector('#inputJornada').value) : null;
+  const instancia = tipo_fase === 'jornada' ? null : document.querySelector('#inputInstancia').value;
   const nombre_partido = document.querySelector('#inputNombrePartido').value.trim();
   const fecha = document.querySelector('#inputFecha').value;
   const hora = document.querySelector('#inputHora').value;
 
-  if (!jornada || !nombre_partido || !fecha || !hora) {
-    alert('Por favor completa todos los campos requeridos.');
+  if ((tipo_fase === 'jornada' && (!Number.isInteger(jornada) || jornada < 1))
+    || (tipo_fase !== 'jornada' && !['ida', 'vuelta'].includes(instancia))
+    || !nombre_partido || !fecha || !hora) {
+    alert('Completa la fase, la jornada o instancia correspondiente, el encuentro y la fecha.');
     return;
   }
 
@@ -803,13 +864,13 @@ async function savePartido() {
       // UPDATE
       await apiRequest(`/api/admin/partidos/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ nombre_partido, jornada, fecha: fullFecha })
+        body: JSON.stringify({ nombre_partido, tipo_fase, jornada, instancia, fecha: fullFecha })
       });
     } else {
       // INSERT
       await apiRequest('/api/admin/partidos', {
         method: 'POST',
-        body: JSON.stringify({ nombre_partido, jornada, fecha: fullFecha, id_torneo })
+        body: JSON.stringify({ nombre_partido, tipo_fase, jornada, instancia, fecha: fullFecha, id_torneo })
       });
       selectedTorneoId = id_torneo;
       activeJornadaFilter = 'todas';
